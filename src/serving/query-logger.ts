@@ -13,6 +13,10 @@ export interface QueryLogEntry {
   userRole?: string;
   tokensUsed?: number;
   costUsd?: number;
+  latencyMs?: number;
+  errorType?: string;
+  usedTables?: string[];
+  confidence?: string;
   timestamp: string;
 }
 

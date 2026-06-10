@@ -3,6 +3,7 @@ import { tierChat } from '../../llm/tiers.js';
 import { executeSql, explainSql } from '../../sql/executor.js';
 import { validateSql, ensureLimit } from '../../sql/validator.js';
 import { checkTableHallucination } from '../../sql/hallucination-check.js';
+import { getCached, setCached } from '../../sql/result-cache.js';
 import { POSTGRES_DIALECT_RULES } from '../../sql/dialect.js';
 import { maskResultRows } from '../../security/pii.js';
 import { hasGeoRawAccess } from '../../security/rbac.js';
@@ -38,7 +39,7 @@ export async function sqlAgentNode(state: AgentState): Promise<Partial<AgentStat
   if (state.generated_sql && state.confidence === 'high') {
     const validation = validateSql(state.generated_sql);
     if (validation.valid) {
-      const result = await executeSql(ensureLimit(state.generated_sql));
+      const result = await executeSql(ensureLimit(state.generated_sql), state.mode);
       if (!result.error) {
         return {
           sql_result: maskResultRows(result.rows, hasGeoRawAccess(user_role)),
@@ -110,17 +111,46 @@ export async function sqlAgentNode(state: AgentState): Promise<Partial<AgentStat
     }
   }
 
-  const result = await executeSql(ensureLimit(sql));
+  // Check global SQL result cache before executing
+  const finalSql = ensureLimit(sql);
+  const cachedRows = getCached(finalSql);
+  if (cachedRows) {
+    return {
+      generated_sql: sql,
+      sql_result: maskResultRows(cachedRows, hasGeoRawAccess(user_role)),
+      error: null,
+      warnings: sqlWarnings,
+      ...(resetConfidence ? { confidence: resetConfidence } : {}),
+      budget_usage: addUsage(budget_usage, response),
+    };
+  }
 
-  // On execution error: retry once before escalating
+  const result = await executeSql(finalSql, state.mode);
+
+  if (!result.error && result.rows.length > 0) {
+    setCached(finalSql, result.rows);
+  }
+
+  // On execution error: retry with EXPLAIN diagnostics
   if (result.error && state.iteration_count === 0 && !budgetCheck.exceeded) {
+    // Collect EXPLAIN plan for diagnostic context
+    let explainHint = '';
+    try {
+      const explain = await explainSql(sql);
+      if (explain.valid) {
+        explainHint = `\n\nEXPLAIN 分析：估计行数 ${explain.estimatedRows}，总代价 ${explain.estimatedCost.toFixed(0)}`;
+        if (explain.estimatedRows > 1_000_000) explainHint += '（全表扫描风险，请检查分区过滤条件）';
+        if (explain.estimatedCost > 50_000) explainHint += '（代价过高，请检查 JOIN 条件和索引）';
+      }
+    } catch { /* EXPLAIN failed too, just use error message */ }
+
     const retryResponse = await tierChat(
       'tier2',
       [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: SYSTEM_PROMPT, cacheControl: 'ephemeral' },
         { role: 'user', content: buildUserPrompt(state) },
         { role: 'assistant', content: `\`\`\`sql\n${sql}\n\`\`\`` },
-        { role: 'user', content: `SQL 执行报错：${result.error}\n请修正 SQL 后重新生成。只输出修正后的 SQL。` },
+        { role: 'user', content: `SQL 执行报错：${result.error}${explainHint}\n请修正 SQL 后重新生成。只输出修正后的 SQL。` },
       ],
       { maxTokens: 2048 },
     );
@@ -129,7 +159,7 @@ export async function sqlAgentNode(state: AgentState): Promise<Partial<AgentStat
     if (retrySql) {
       const retryValidation = validateSql(retrySql);
       if (retryValidation.valid) {
-        const retryResult = await executeSql(ensureLimit(retrySql));
+        const retryResult = await executeSql(ensureLimit(retrySql), state.mode);
         if (!retryResult.error) {
           return {
             generated_sql: retrySql,

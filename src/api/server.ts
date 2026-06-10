@@ -19,11 +19,24 @@ import { QueryRequestSchema, ExperienceAddSchema } from './schemas.js';
 
 const QUERY_TIMEOUT_MS = 120_000;
 
+function classifyError(error: string): string {
+  const e = error.toLowerCase();
+  if (e.includes('syntax') || e.includes('parse')) return 'sql_syntax';
+  if (e.includes('column') || e.includes('field') || e.includes('not found')) return 'missing_field';
+  if (e.includes('table') || e.includes('relation')) return 'wrong_table';
+  if (e.includes('timeout') || e.includes('cancel')) return 'timeout';
+  if (e.includes('hallucination')) return 'hallucination';
+  if (e.includes('budget') || e.includes('limit')) return 'budget_exceeded';
+  if (e.includes('validation')) return 'validation';
+  return 'other';
+}
+
 function recordQueryResult(
   query: string,
   sessionId: string | undefined,
   userRole: string | undefined,
   result: Awaited<ReturnType<typeof executeQuery>>,
+  latencyMs?: number,
 ): void {
   logQuery({
     query, sql: result.sql, mode: result.mode,
@@ -32,6 +45,10 @@ function recordQueryResult(
     costUsd: result.budgetUsage.costUsd,
     domains: result.matchedDomains,
     success: !result.error,
+    latencyMs,
+    errorType: result.error ? classifyError(result.error) : undefined,
+    usedTables: result.usedTables,
+    confidence: result.confidence,
     timestamp: new Date().toISOString(),
   }).catch(() => {});
 
@@ -139,6 +156,7 @@ export async function buildServer() {
       { method: 'POST', path: '/eval/run', description: 'Run golden set evaluation' },
       { method: 'GET', path: '/eval/results', description: 'Get latest evaluation report' },
       { method: 'POST', path: '/eval/e2e', description: 'Run end-to-end Agent evaluation (SQL equivalence, analysis quality, calibration)' },
+      { method: 'POST', path: '/eval/ab', description: 'Run A/B evaluation comparing two configs', body: '{ configA: string, configB: string }' },
       { method: 'GET', path: '/eval/quality', description: 'Get latest LLM-as-Judge quality report' },
       { method: 'GET', path: '/kb/stats', description: 'Knowledge base statistics' },
       { method: 'POST', path: '/kb/experience', description: 'Manually add experience entry', body: '{ query: string, sql: string, verified?: boolean }' },
@@ -212,6 +230,7 @@ export async function buildServer() {
     }
 
     let result;
+    const queryStart = Date.now();
     try {
       result = await executeQuery({
         query: query.trim(),
@@ -230,7 +249,7 @@ export async function buildServer() {
       throw err;
     }
 
-    recordQueryResult(query.trim(), session_id, user_role, result);
+    recordQueryResult(query.trim(), session_id, user_role, result, Date.now() - queryStart);
 
     return result;
   });
@@ -294,6 +313,12 @@ export async function buildServer() {
     const report = await runFull();
     const e2e = await judgeE2E(report.results);
     return { sql: report, e2e };
+  });
+
+  app.post('/eval/ab', async (request) => {
+    const body = request.body as { configA?: string; configB?: string };
+    const { runABEvaluation } = await import('../eval/ab-eval.js');
+    return runABEvaluation(body?.configA ?? 'current', body?.configB ?? 'baseline');
   });
 
   app.get('/eval/results', async () => {

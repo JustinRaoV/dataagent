@@ -89,6 +89,18 @@ const SchemaSubgraphState = Annotation.Root({
     reducer: (_p, n) => n,
     default: () => [],
   }),
+  subgraph_tokens: Annotation<number>({
+    reducer: (prev, next) => prev + next,
+    default: () => 0,
+  }),
+  subgraph_cost: Annotation<number>({
+    reducer: (prev, next) => prev + next,
+    default: () => 0,
+  }),
+  subgraph_llm_calls: Annotation<number>({
+    reducer: (prev, next) => prev + next,
+    default: () => 0,
+  }),
 });
 
 type SubState = typeof SchemaSubgraphState.State;
@@ -114,6 +126,18 @@ async function domainRouting(state: SubState): Promise<Partial<SubState>> {
       .filter((l) => allDomains.includes(l));
 
     allowed = inferred.length > 0 ? inferred.slice(0, 2) : [allDomains[0]];
+
+    return {
+      matched_domains: allowed.length >= 4 ? allowed : allowed.slice(0, 3),
+      ...(allowed.length >= 4 ? { needs_clarification: true, clarification_options: allowed, done: true } : {
+        current_domain: allowed.slice(0, 3)[0],
+        domain_queue: allowed.slice(0, 3).slice(1),
+      }),
+      hop_count: state.hop_count + 1,
+      subgraph_tokens: response.usage.promptTokens + response.usage.completionTokens,
+      subgraph_cost: response.costUsd ?? 0,
+      subgraph_llm_calls: 1,
+    };
   }
 
   // Cross-domain ≥4: degrade to clarification instead of proceeding
@@ -225,6 +249,9 @@ async function readDomain(state: SubState): Promise<Partial<SubState>> {
     candidate_tables: allowedTables.slice(0, 2),
     doc_count: state.doc_count + 1,
     hop_count: state.hop_count + 1,
+    subgraph_tokens: response.usage.promptTokens + response.usage.completionTokens,
+    subgraph_cost: response.costUsd ?? 0,
+    subgraph_llm_calls: 1,
   };
 }
 

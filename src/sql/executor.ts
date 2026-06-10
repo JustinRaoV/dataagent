@@ -28,13 +28,18 @@ export interface SqlExecutionResult {
   error: string | null;
 }
 
-const STATEMENT_TIMEOUT_MS = 30_000;
+const MODE_TIMEOUTS: Record<string, number> = {
+  simple: 10_000,
+  medium: 30_000,
+  expert: 60_000,
+};
 
-export async function executeSql(sql: string): Promise<SqlExecutionResult> {
+export async function executeSql(sql: string, mode?: string): Promise<SqlExecutionResult> {
+  const timeoutMs = MODE_TIMEOUTS[mode ?? 'medium'] ?? 30_000;
   const start = Date.now();
   const client = await getPool().connect();
   try {
-    await client.query(`SET statement_timeout = ${STATEMENT_TIMEOUT_MS}`);
+    await client.query(`SET statement_timeout = ${timeoutMs}`);
     const result = await client.query(sql);
     return {
       rows: result.rows,

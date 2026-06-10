@@ -50,6 +50,27 @@ function routeAfterEntry(state: AgentState): string {
 
 function routeAfterRetrieval(state: AgentState): string {
   if (!state.pass) return '__end__';
+
+  // Clarification waterfall: if multiple schema cards cover the same metric
+  // names with different formulas, we need user disambiguation before SQL gen
+  if (state.schema_context.length > 1 && state.business_rules.length === 0) {
+    const metricNames = new Map<string, string[]>();
+    for (const card of state.schema_context) {
+      for (const m of card.metricDefinitions) {
+        const existing = metricNames.get(m.name) ?? [];
+        existing.push(`${card.tableName}: ${m.formula}`);
+        metricNames.set(m.name, existing);
+      }
+    }
+    const conflicts = [...metricNames.entries()].filter(([, sources]) => sources.length > 1);
+    if (conflicts.length > 0) {
+      const [name, sources] = conflicts[0];
+      state.pass = false;
+      state.clarification = `指标「${name}」在多张表中有不同口径定义，请选择：\n${sources.map((s, i) => `${String.fromCharCode(65 + i)}. ${s}`).join('\n')}`;
+      return '__end__';
+    }
+  }
+
   return 'sql_agent';
 }
 

@@ -14,6 +14,8 @@ let bm25Index: BM25 | null = null;
 let indexed = false;
 let lastIndexedCount = 0;
 let embeddingAvailable = true;
+let embeddingBackoffUntil = 0;
+const EMBEDDING_BACKOFF_MS = 5 * 60 * 1000; // 5 minutes
 
 export async function buildExperienceIndex(): Promise<void> {
   const entries = getAllEntries();
@@ -86,12 +88,20 @@ export async function searchExperience(
 
   // Try vector search, fall back to BM25-only if embedding API unavailable
   let queryEmbedding: number[] | null = null;
-  if (embeddingAvailable) {
+  const shouldTryEmbedding = embeddingAvailable || Date.now() >= embeddingBackoffUntil;
+  if (shouldTryEmbedding) {
     try {
       queryEmbedding = await embed(query);
+      if (!embeddingAvailable) {
+        embeddingAvailable = true;
+        log.info('Embedding API recovered');
+      }
     } catch {
+      if (embeddingAvailable) {
+        log.warn('Embedding API unavailable, falling back to BM25-only (will retry in 5m)');
+      }
       embeddingAvailable = false;
-      log.warn('Embedding API unavailable, falling back to BM25-only');
+      embeddingBackoffUntil = Date.now() + EMBEDDING_BACKOFF_MS;
     }
   }
 

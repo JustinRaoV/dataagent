@@ -3,8 +3,20 @@ import { searchExperience } from '../../kb/experience/retriever.js';
 import { searchFewShot } from '../../kb/fewshot/retriever.js';
 import { incrementHit } from '../../kb/experience/store.js';
 import { config } from '../../config.js';
-import type { AgentState } from '../../types/state.js';
+import type { AgentState, BudgetUsage } from '../../types/state.js';
 import type { RetrievalResult, FewShotEntry, BusinessRule } from '../../types/kb.js';
+
+function mergeSubgraphBudget(base: BudgetUsage, subgraphResult: any): BudgetUsage {
+  const tokens = subgraphResult.subgraph_tokens ?? 0;
+  const cost = subgraphResult.subgraph_cost ?? 0;
+  const calls = subgraphResult.subgraph_llm_calls ?? 0;
+  if (tokens === 0 && calls === 0) return base;
+  return {
+    tokens_used: base.tokens_used + tokens,
+    cost_usd: base.cost_usd + cost,
+    llm_calls: base.llm_calls + calls,
+  };
+}
 
 function formatRulesForSubgraph(rules: BusinessRule[]): string {
   if (rules.length === 0) return '';
@@ -85,6 +97,7 @@ async function simpleRetrieval(state: AgentState): Promise<Partial<AgentState>> 
     domain_rules_content: subgraphResult.domain_rules_content ?? '',
     experience_hits: experienceHits,
     fewshot_hits: fewshotHits,
+    budget_usage: mergeSubgraphBudget(state.budget_usage, subgraphResult),
   };
 }
 
@@ -130,6 +143,8 @@ async function fullRetrieval(state: AgentState): Promise<Partial<AgentState>> {
     (h) => h.score >= config.retrieval.experienceHighThreshold && h.entry.verified,
   );
 
+  const budgetUpdate = mergeSubgraphBudget(state.budget_usage, subgraphResult);
+
   if (directReuse) {
     incrementHit(directReuse.entry.id, state.session_id);
     return {
@@ -140,6 +155,7 @@ async function fullRetrieval(state: AgentState): Promise<Partial<AgentState>> {
       fewshot_hits: fewshotHits,
       generated_sql: directReuse.entry.sql,
       confidence: 'high',
+      budget_usage: budgetUpdate,
     };
   }
 
@@ -149,6 +165,7 @@ async function fullRetrieval(state: AgentState): Promise<Partial<AgentState>> {
     domain_rules_content: domainRules,
     experience_hits: experienceHits,
     fewshot_hits: fewshotHits,
+    budget_usage: budgetUpdate,
   };
 }
 

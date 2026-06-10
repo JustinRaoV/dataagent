@@ -66,12 +66,12 @@ export async function tierChat(
 
   try {
     const result = await primary.chat(messages, options);
-    return { ...result, costUsd: estimateCost(cfg.primary.model, result.usage.promptTokens, result.usage.completionTokens) };
+    return { ...result, costUsd: estimateCost(cfg.primary.model, result.usage.promptTokens, result.usage.completionTokens, result.usage.cachedTokens ?? 0) };
   } catch (err) {
     if (isRetryableError(err)) {
       const fallback = getProvider(cfg.fallback.provider, cfg.fallback.model);
       const result = await fallback.chat(messages, options);
-      return { ...result, costUsd: estimateCost(cfg.fallback.model, result.usage.promptTokens, result.usage.completionTokens) };
+      return { ...result, costUsd: estimateCost(cfg.fallback.model, result.usage.promptTokens, result.usage.completionTokens, result.usage.cachedTokens ?? 0) };
     }
     throw err;
   }
@@ -95,8 +95,8 @@ export async function tierStructuredOutput<T>(
   const primary = getProvider(cfg.primary.provider, cfg.primary.model);
   const baseTemp = options?.temperature ?? 0.1;
 
-  function addCost(model: string, result: { data: T; usage: { promptTokens: number; completionTokens: number } }) {
-    return { ...result, costUsd: estimateCost(model, result.usage.promptTokens, result.usage.completionTokens) };
+  function addCost(model: string, result: { data: T; usage: { promptTokens: number; completionTokens: number; cachedTokens?: number } }) {
+    return { ...result, costUsd: estimateCost(model, result.usage.promptTokens, result.usage.completionTokens, result.usage.cachedTokens ?? 0) };
   }
 
   // Attempt 1: primary provider, base temperature

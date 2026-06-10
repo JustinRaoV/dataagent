@@ -17,6 +17,8 @@ export function registerTask(name: string, schedule: string, handler: () => Prom
   tasks.push({ name, schedule, handler, running: false });
 }
 
+const RETRY_DELAY_MS = 30_000;
+
 export function startScheduler(): void {
   for (const task of tasks) {
     const job = cron.schedule(task.schedule, async () => {
@@ -33,7 +35,21 @@ export function startScheduler(): void {
         await task.handler();
         log.info(`Task completed`, { task: task.name, durationMs: Date.now() - start });
       } catch (err) {
-        log.error(`Task failed`, { task: task.name, error: err instanceof Error ? err.message : String(err) });
+        log.error(`Task failed, retrying in ${RETRY_DELAY_MS / 1000}s`, {
+          task: task.name,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        // Single retry after delay
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+        try {
+          await task.handler();
+          log.info(`Task succeeded on retry`, { task: task.name, durationMs: Date.now() - start });
+        } catch (retryErr) {
+          log.error(`Task failed after retry`, {
+            task: task.name,
+            error: retryErr instanceof Error ? retryErr.message : String(retryErr),
+          });
+        }
       } finally {
         task.running = false;
       }
