@@ -18,7 +18,11 @@ import { runRuleDiscovery } from './background/tasks/rule-discovery.js';
 import { runDailyStats } from './background/tasks/daily-stats.js';
 import { buildKnowledgeGraph } from './kb/schema/knowledge-graph.js';
 import { executeQuery } from './serving/graph.js';
+import { buildServer } from './api/server.js';
 import { createInterface } from 'readline';
+import type { FastifyInstance } from 'fastify';
+
+let serverInstance: FastifyInstance | null = null;
 
 async function initKnowledgeBases(): Promise<void> {
   console.log('[Init] Loading knowledge bases...');
@@ -102,6 +106,7 @@ async function runCli(): Promise<void> {
   console.log('  /quit    退出');
   console.log('  /new     开始新会话');
   console.log('  /eval    运行评测');
+  console.log('  /bench   性能基准测试');
   console.log('');
 
   let currentSessionId = sessionId;
@@ -134,6 +139,21 @@ async function runCli(): Promise<void> {
           console.log(`[平均延迟] ${report.avgLatencyMs.toFixed(0)}ms\n`);
         } catch (err) {
           console.error('[Eval Error]', err instanceof Error ? err.message : err);
+        }
+        ask();
+        return;
+      }
+
+      if (trimmed === '/bench') {
+        try {
+          const { runBenchmark } = await import('./eval/benchmark.js');
+          console.log('\n[基准测试中...]\n');
+          const r = await runBenchmark(1, undefined, 10);
+          console.log(`[延迟] p50=${r.latency.p50}ms  p95=${r.latency.p95}ms  p99=${r.latency.p99}ms  mean=${r.latency.mean}ms`);
+          console.log(`[Token] mean=${r.tokensPerQuery.mean}  [Cost] mean=$${r.costPerQuery.mean.toFixed(4)}  total=$${r.costPerQuery.total.toFixed(4)}`);
+          console.log(`[成功率] ${(r.successRate * 100).toFixed(1)}%\n`);
+        } catch (err) {
+          console.error('[Bench Error]', err instanceof Error ? err.message : err);
         }
         ask();
         return;
@@ -238,13 +258,23 @@ async function main(): Promise<void> {
   } else {
     registerBackgroundTasks();
     startScheduler();
-    await startServer();
+    const app = await buildServer();
+    serverInstance = app;
+    await app.listen({ port: config.server.port, host: config.server.host });
+    console.log(`Server listening on http://${config.server.host}:${config.server.port}`);
   }
 }
 
 async function shutdown(signal: string): Promise<void> {
   console.log(`\n[Shutdown] Received ${signal}, cleaning up...`);
   stopScheduler();
+
+  if (serverInstance) {
+    try {
+      await serverInstance.close();
+      console.log('[Shutdown] HTTP server closed (in-flight requests drained)');
+    } catch { /* best effort */ }
+  }
 
   try {
     await saveExperience();

@@ -350,8 +350,10 @@ function extractColumnsFromAst(sql: string): string[] {
 function walkAstColumns(node: any, columns: Set<string>): void {
   if (!node || typeof node !== 'object') return;
 
-  if (node.type === 'column_ref' && typeof node.column === 'string') {
-    columns.add(node.column);
+  if (node.type === 'column_ref') {
+    const col = node.column;
+    if (typeof col === 'string') columns.add(col);
+    else if (col?.expr?.value && typeof col.expr.value === 'string') columns.add(col.expr.value);
     return;
   }
 

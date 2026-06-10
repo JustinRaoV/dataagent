@@ -174,11 +174,32 @@ export async function executeQuery(input: QueryInput): Promise<QueryOutput> {
 
   startTrace(queryId);
 
-  const result = await graph.invoke({
-    raw_query: input.query,
-    session_id: input.sessionId ?? `session_${Date.now()}`,
-    user_role: input.userRole ?? 'default',
-  });
+  let result;
+  try {
+    result = await graph.invoke({
+      raw_query: input.query,
+      session_id: input.sessionId ?? `session_${Date.now()}`,
+      user_role: input.userRole ?? 'default',
+    });
+  } catch (err) {
+    const trace = finishTrace();
+    return {
+      sql: '',
+      result: null,
+      totalRows: 0,
+      analysis: '',
+      confidence: 'very_low',
+      mode: 'simple',
+      matchedDomains: [],
+      usedTables: [],
+      businessRules: [],
+      warnings: [],
+      error: `Pipeline error: ${err instanceof Error ? err.message : String(err)}`,
+      clarification: '',
+      budgetUsage: { tokensUsed: 0, llmCalls: 0, costUsd: 0 },
+      trace,
+    };
+  }
 
   const trace = finishTrace();
 

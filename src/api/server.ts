@@ -160,6 +160,7 @@ export async function buildServer() {
       { method: 'GET', path: '/eval/results', description: 'Get latest evaluation report' },
       { method: 'POST', path: '/eval/e2e', description: 'Run end-to-end Agent evaluation (SQL equivalence, analysis quality, calibration)' },
       { method: 'POST', path: '/eval/ab', description: 'Run A/B evaluation comparing two configs', body: '{ configA: string, configB: string }' },
+      { method: 'POST', path: '/eval/benchmark', description: 'Run performance benchmark', body: '{ runs?: number, sampleSize?: number }' },
       { method: 'GET', path: '/eval/quality', description: 'Get latest LLM-as-Judge quality report' },
       { method: 'GET', path: '/kb/stats', description: 'Knowledge base statistics' },
       { method: 'POST', path: '/feedback', description: 'Submit thumbs up/down feedback for a query result', body: '{ query: string, sql: string, helpful: boolean }' },
@@ -332,6 +333,12 @@ export async function buildServer() {
     const report = await runFull();
     const e2e = await judgeE2E(report.results);
     return { sql: report, e2e };
+  });
+
+  app.post('/eval/benchmark', async (request) => {
+    const body = request.body as { runs?: number; sampleSize?: number };
+    const { runBenchmark } = await import('../eval/benchmark.js');
+    return runBenchmark(body?.runs ?? 1, undefined, body?.sampleSize ?? 10);
   });
 
   app.post('/eval/ab', async (request) => {

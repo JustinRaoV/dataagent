@@ -477,7 +477,7 @@ function addResult(data) {
   }
 
   if (data.result && data.result.length > 0) {
-    html += '<div class="section-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Result</div>';
+    html += '<div class="section-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Result <button class="csv-btn" onclick="downloadCSV(this)" style="margin-left:auto;background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:2px 8px;border-radius:var(--radius-sm);font-size:11px;cursor:pointer;font-family:var(--font)">CSV</button></div>';
     html += renderTable(data.result, data.totalRows);
   }
 
@@ -609,6 +609,25 @@ function renderMarkdown(md) {
 
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+// CSV export
+function downloadCSV(btn) {
+  if (!lastQueryData?.result?.length) return;
+  const rows = lastQueryData.result;
+  const headers = Object.keys(rows[0]);
+  const csvRows = [headers.join(',')];
+  for (const row of rows) {
+    csvRows.push(headers.map(h => { const v = String(row[h] ?? ''); return v.includes(',') || v.includes('"') || v.includes('\n') ? '"'+v.replace(/"/g,'""')+'"' : v; }).join(','));
+  }
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'query_result_'+Date.now()+'.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  btn.textContent = 'Downloaded';
+  setTimeout(() => { btn.textContent = 'CSV'; }, 1500);
+}
 
 // History
 function saveHistory(query) {

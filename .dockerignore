@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.env.local
+.claude
+.git
+.DS_Store
+*.swp
+gaodei.md
+data/eval_report.json
+data/quality_report.json
+data/query_log.jsonl
+data/daily_stats.json
+data/kb_graph_index.json
+data/kb_v*
+data/kb_current

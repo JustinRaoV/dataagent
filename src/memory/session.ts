@@ -157,16 +157,27 @@ export function getLastSuccessQuery(sessionId: string): { query: string; sql: st
   return { query: history[0].query, sql: history[0].sql };
 }
 
+function tokenize(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const lower = text.toLowerCase();
+  // Word-level for latin text
+  for (const w of lower.split(/\s+/)) if (w.length > 0) tokens.add(w);
+  // Bigram for CJK characters
+  const cjk = lower.replace(/[^一-鿿]/g, '');
+  for (let i = 0; i < cjk.length - 1; i++) tokens.add(cjk.slice(i, i + 2));
+  return tokens;
+}
+
 function simpleOverlap(a: string, b: string): number {
-  const setA = new Set(a.toLowerCase().split(/\s+/));
-  const setB = new Set(b.toLowerCase().split(/\s+/));
+  const setA = tokenize(a);
+  const setB = tokenize(b);
   let overlap = 0;
   for (const w of setA) if (setB.has(w)) overlap++;
   const union = new Set([...setA, ...setB]).size;
   return union === 0 ? 0 : overlap / union;
 }
 
-export function isSimilarToLastQuery(sessionId: string, query: string, threshold = 0.7): boolean {
+export function isSimilarToLastQuery(sessionId: string, query: string, threshold = 0.65): boolean {
   const last = getLastSuccessQuery(sessionId);
   if (!last) return false;
   return simpleOverlap(query, last.query) >= threshold;
