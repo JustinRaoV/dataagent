@@ -50,7 +50,7 @@ export class AnthropicProvider implements LLMProvider {
       usage: {
         promptTokens: res.usage.input_tokens,
         completionTokens: res.usage.output_tokens,
-        cachedTokens: (res.usage as any).cache_read_input_tokens ?? 0,
+        cachedTokens: (res.usage as unknown as Record<string, number>).cache_read_input_tokens ?? 0,
       },
     };
   }

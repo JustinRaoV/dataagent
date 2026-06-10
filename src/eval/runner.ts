@@ -31,7 +31,7 @@ export interface EvalSummary {
 
 const DEFAULT_CONCURRENCY = 5;
 
-async function runPool<T, R>(
+export async function runPool<T, R>(
   items: T[],
   concurrency: number,
   fn: (item: T) => Promise<R>,
@@ -50,7 +50,7 @@ async function runPool<T, R>(
   return results;
 }
 
-async function evalOneCase(tc: TestCase): Promise<EvalCaseResult> {
+export async function evalOneCase(tc: TestCase): Promise<EvalCaseResult> {
   const start = Date.now();
   try {
     const output = await executeQuery({ query: tc.query, userRole: 'admin' });
@@ -99,7 +99,7 @@ export async function runFullEvaluation(
   return buildSummary(results);
 }
 
-function buildSummary(results: EvalCaseResult[]): EvalSummary {
+export function buildSummary(results: EvalCaseResult[]): EvalSummary {
   const total = results.length;
   const passed = results.filter((r) => r.passed).length;
 

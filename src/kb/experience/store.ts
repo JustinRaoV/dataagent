@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'fs/promises';
 import { config } from '../../config.js';
 import { embed } from '../vector/embedding.js';
+import { cosineSimilarity } from '../vector/similarity.js';
 import type { ExperienceEntry } from '../../types/kb.js';
 
 let entries: ExperienceEntry[] = [];
@@ -18,7 +19,7 @@ export async function saveExperience(): Promise<void> {
   await writeFile(config.paths.experienceKb, JSON.stringify(entries, null, 2), 'utf-8');
 }
 
-const MAX_ENTRIES = 2000;
+const MAX_ENTRIES = config.limits.maxExperienceEntries;
 
 export function addEntry(entry: ExperienceEntry): void {
   entries.push(entry);
@@ -68,17 +69,6 @@ export async function isDuplicateSemantic(query: string, embedding: number[], th
     if (cosineSimilarity(embedding, e.embedding) >= threshold) return true;
   }
   return false;
-}
-
-function cosineSimilarity(a: number[], b: number[]): number {
-  let dot = 0, normA = 0, normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB);
-  return denom === 0 ? 0 : dot / denom;
 }
 
 function levenshteinSimilarity(a: string, b: string): number {

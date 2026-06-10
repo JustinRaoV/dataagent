@@ -4,6 +4,7 @@ import { matchRules } from '../../kb/business-rule/matcher.js';
 import { getHistory } from '../../memory/session.js';
 import { detectInjection, wrapUserInput } from '../../security/input-guard.js';
 import { checkBudget } from '../budget-guard.js';
+import { config } from '../../config.js';
 import type { AgentState } from '../../types/state.js';
 
 const EntryOutputSchema = z.object({
@@ -19,7 +20,7 @@ const EntryOutputSchema = z.object({
   }),
 });
 
-const MAX_QUERY_LENGTH = 2000;
+const MAX_QUERY_LENGTH = config.limits.maxQueryLength;
 
 export async function entryNode(state: AgentState): Promise<Partial<AgentState>> {
   const { raw_query, session_id } = state;

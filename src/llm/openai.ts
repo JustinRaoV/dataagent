@@ -26,7 +26,7 @@ export class OpenAIProvider implements LLMProvider {
       usage: {
         promptTokens: res.usage?.prompt_tokens ?? 0,
         completionTokens: res.usage?.completion_tokens ?? 0,
-        cachedTokens: (res.usage as any)?.prompt_tokens_details?.cached_tokens ?? 0,
+        cachedTokens: (res.usage as Record<string, any>)?.prompt_tokens_details?.cached_tokens ?? 0,
       },
     };
   }

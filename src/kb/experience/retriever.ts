@@ -15,7 +15,6 @@ let indexed = false;
 let lastIndexedCount = 0;
 let embeddingAvailable = true;
 let embeddingBackoffUntil = 0;
-const EMBEDDING_BACKOFF_MS = 5 * 60 * 1000; // 5 minutes
 
 export async function buildExperienceIndex(): Promise<void> {
   const entries = getAllEntries();
@@ -101,7 +100,7 @@ export async function searchExperience(
         log.warn('Embedding API unavailable, falling back to BM25-only (will retry in 5m)');
       }
       embeddingAvailable = false;
-      embeddingBackoffUntil = Date.now() + EMBEDDING_BACKOFF_MS;
+      embeddingBackoffUntil = Date.now() + config.limits.embeddingBackoffMs;
     }
   }
 

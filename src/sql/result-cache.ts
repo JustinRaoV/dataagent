@@ -1,10 +1,12 @@
+import { config } from '../config.js';
+
 interface CacheEntry {
   rows: Record<string, unknown>[];
   cachedAt: number;
 }
 
-const DEFAULT_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const MAX_ENTRIES = 200;
+const DEFAULT_TTL_MS = config.limits.sqlCacheTtlMs;
+const MAX_ENTRIES = config.limits.sqlCacheMaxEntries;
 
 const cache = new Map<string, CacheEntry>();
 

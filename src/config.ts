@@ -67,11 +67,18 @@ export const config = {
     maxIterations: 3,
     maxSqlRows: 10000,
     maxSubqueryDepth: 3,
+    maxQueryLength: 2000,
     maxTokenBudget: parseInt(env('MAX_TOKEN_BUDGET', '50000')),
     maxLlmCalls: parseInt(env('MAX_LLM_CALLS', '15')),
     schemaMaxHops: 5,
     schemaMaxDocs: 6,
     sessionTtlMs: 30 * 60 * 1000,
+    sessionCacheTtlMs: 5 * 60 * 1000,
+    maxExperienceEntries: 2000,
+    sqlCacheTtlMs: 10 * 60 * 1000,
+    sqlCacheMaxEntries: 200,
+    embeddingBackoffMs: 5 * 60 * 1000,
+    taskRetryDelayMs: 30_000,
   },
 } as const;
 

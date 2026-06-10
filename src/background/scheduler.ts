@@ -17,7 +17,9 @@ export function registerTask(name: string, schedule: string, handler: () => Prom
   tasks.push({ name, schedule, handler, running: false });
 }
 
-const RETRY_DELAY_MS = 30_000;
+import { config } from '../config.js';
+
+const RETRY_DELAY_MS = config.limits.taskRetryDelayMs;
 
 export function startScheduler(): void {
   for (const task of tasks) {

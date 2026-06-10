@@ -4,9 +4,20 @@ import { searchFewShot } from '../../kb/fewshot/retriever.js';
 import { incrementHit } from '../../kb/experience/store.js';
 import { config } from '../../config.js';
 import type { AgentState, BudgetUsage } from '../../types/state.js';
-import type { RetrievalResult, FewShotEntry, BusinessRule } from '../../types/kb.js';
+import type { RetrievalResult, FewShotEntry, BusinessRule, SchemaCard } from '../../types/kb.js';
 
-function mergeSubgraphBudget(base: BudgetUsage, subgraphResult: any): BudgetUsage {
+interface SubgraphOutput {
+  schema_context?: SchemaCard[];
+  matched_domains?: string[];
+  domain_rules_content?: string;
+  needs_clarification?: boolean;
+  clarification_options?: string[];
+  subgraph_tokens?: number;
+  subgraph_cost?: number;
+  subgraph_llm_calls?: number;
+}
+
+function mergeSubgraphBudget(base: BudgetUsage, subgraphResult: SubgraphOutput): BudgetUsage {
   const tokens = subgraphResult.subgraph_tokens ?? 0;
   const cost = subgraphResult.subgraph_cost ?? 0;
   const calls = subgraphResult.subgraph_llm_calls ?? 0;
