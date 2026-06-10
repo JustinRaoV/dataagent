@@ -1,0 +1,56 @@
+[
+  {
+    "id": "takeover_rate",
+    "metricName": "takeover_rate",
+    "aliases": ["接管率", "人工接管率", "takeover", "接管", "takeover rate", "human takeover rate"],
+    "formula": "human_takeover_count / total_mileage_km * 1000",
+    "unit": "次/千公里",
+    "note": "分母必须用行驶总里程，不是时长；只统计人工接管 event_type='HUMAN_TAKEOVER'，排除系统接管",
+    "relatedTables": ["drive_daily_summary", "drive_event_summary"]
+  },
+  {
+    "id": "hard_brake_count",
+    "metricName": "hard_brake_count",
+    "aliases": ["急刹车", "急刹", "急刹车次数", "hard_brake", "HARD_BRAKE", "hard brake", "hard braking count"],
+    "formula": "COUNT(*) WHERE event_type='HARD_BRAKE'",
+    "unit": "次",
+    "note": "急刹车定义为 drive_event_summary 中 event_type='HARD_BRAKE'，即减速度 > 4 m/s² 持续 ≥ 0.3s。不要直接拿秒级原表自己卡阈值",
+    "relatedTables": ["drive_event_summary"]
+  },
+  {
+    "id": "hard_brake_rate",
+    "metricName": "hard_brake_rate",
+    "aliases": ["急刹车率", "急刹率", "hard brake rate", "hard braking rate"],
+    "formula": "hard_brake_count / total_mileage_km * 100",
+    "unit": "次/百公里",
+    "note": "分母用行驶总里程。急刹车定义同 hard_brake_count",
+    "relatedTables": ["drive_event_summary", "drive_daily_summary"]
+  },
+  {
+    "id": "parking_success_rate",
+    "metricName": "parking_success_rate",
+    "aliases": ["泊车成功率", "自动泊车成功率", "泊车成功", "parking_success", "parking success rate", "auto parking success"],
+    "formula": "success_session_count / total_session_count",
+    "unit": "%",
+    "note": "分母只算用户主动发起的泊车 session（exclude 系统自检 trigger_source='SYSTEM_CHECK'），分子要求 result='SUCCESS' 且无中途接管 had_takeover=false",
+    "relatedTables": ["parking_session_summary"]
+  },
+  {
+    "id": "avg_parking_duration",
+    "metricName": "avg_parking_duration",
+    "aliases": ["泊车耗时", "平均泊车时长", "泊入耗时", "parking duration", "average parking time"],
+    "formula": "AVG(duration_sec)",
+    "unit": "秒",
+    "note": "仅统计成功泊车（result='SUCCESS'）的耗时",
+    "relatedTables": ["parking_session_summary"]
+  },
+  {
+    "id": "obstacle_fn_rate",
+    "metricName": "obstacle_fn_rate",
+    "aliases": ["漏报率", "障碍物漏报率", "false_negative_rate", "miss rate", "false negative rate", "obstacle miss rate"],
+    "formula": "SUM(false_negative_count) / SUM(total_detections) * 100",
+    "unit": "%",
+    "note": "漏报次数除以总检测次数",
+    "relatedTables": ["obstacle_event_agg"]
+  }
+]

@@ -1,0 +1,37 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.production
+
+# Internal / confidential documents
+gaodei.md
+
+# Generated reports
+data/eval_report.json
+data/eval_baseline.json
+data/ddl_drift_report.json
+data/governance_suggestions.json
+data/fewshot_promotion_candidates.json
+data/fewshot_invalidation.json
+data/quality_report.json
+data/query_log.json
+data/daily_stats.json
+data/rule_discovery_candidates.json
+data/cross_kb_issues.json
+data/kb_graph_index.json
+
+# Auto-accumulated experience (keep seed, ignore runtime)
+# data/experience_kb/entries.json is tracked with empty initial state
+
+# KB versioning artifacts
+data/kb_v*/
+data/kb_current
+
+# Claude Code
+.claude/
+
+# OS
+.DS_Store
+*.swp
+*.swo

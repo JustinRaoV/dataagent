@@ -1,0 +1,122 @@
+[
+  {
+    "id": "tc_001",
+    "query": "上周各车型急刹车次数对比",
+    "domain": "driving",
+    "expectedTable": "drive_event_summary",
+    "expectedSqlContains": ["event_type = 'HARD_BRAKE'", "GROUP BY", "model_name"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_002",
+    "query": "本周自动泊车成功率是多少",
+    "domain": "parking",
+    "expectedTable": "parking_session_summary",
+    "expectedSqlContains": ["result = 'SUCCESS'", "trigger_source = 'USER'"],
+    "mode": "simple"
+  },
+  {
+    "id": "tc_003",
+    "query": "上周各城市车队总行驶里程",
+    "domain": "driving",
+    "expectedTable": "drive_daily_summary",
+    "expectedSqlContains": ["total_mileage_km", "GROUP BY", "city"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_004",
+    "query": "各类障碍物上周漏报率",
+    "domain": "obstacle",
+    "expectedTable": "obstacle_event_agg",
+    "expectedSqlContains": ["false_negative_count", "total_detections", "obstacle_type"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_005",
+    "query": "按版本对比上周急刹车事件数",
+    "domain": "driving",
+    "expectedTable": "drive_event_summary",
+    "expectedSqlContains": ["version", "HARD_BRAKE", "GROUP BY"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_006",
+    "query": "上周接管率是多少",
+    "domain": "driving",
+    "expectedTable": "drive_daily_summary",
+    "expectedSqlContains": ["human_takeover_count", "total_mileage_km"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_007",
+    "query": "上周平均泊车耗时按车型对比",
+    "domain": "parking",
+    "expectedTable": "parking_session_summary",
+    "expectedSqlContains": ["AVG", "duration_sec", "model_name"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_008",
+    "query": "昨天VH001车辆的车速变化",
+    "domain": "driving",
+    "expectedTable": "drive_sec_telemetry",
+    "expectedSqlContains": ["speed_kmh", "VH001"],
+    "mode": "simple"
+  },
+  {
+    "id": "tc_009",
+    "query": "各车队上周的综合表现如何",
+    "domain": "derived",
+    "expectedTable": "fleet_daily_report",
+    "expectedSqlContains": ["fleet_name", "GROUP BY"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_010",
+    "query": "上周急刹车率最高的车型",
+    "domain": "driving",
+    "expectedTable": "drive_event_summary",
+    "expectedSqlContains": ["HARD_BRAKE", "model_name", "ORDER BY"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_011",
+    "query": "上周行人漏报率和骑行者漏报率分别是多少",
+    "domain": "obstacle",
+    "expectedTable": "obstacle_event_agg",
+    "expectedSqlContains": ["obstacle_type", "false_negative_count"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_012",
+    "query": "北京车队上周每天的行驶里程趋势",
+    "domain": "driving",
+    "expectedTable": "drive_daily_summary",
+    "expectedSqlContains": ["total_mileage_km", "stat_date"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_013",
+    "query": "v2.4版本和v2.3版本的泊车成功率对比",
+    "domain": "parking",
+    "expectedTable": "parking_session_summary",
+    "expectedSqlContains": ["version", "result", "GROUP BY"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_014",
+    "query": "上周各车型的自动驾驶里程占比",
+    "domain": "driving",
+    "expectedTable": "drive_daily_summary",
+    "expectedSqlContains": ["auto_mileage_km", "total_mileage_km", "model_name"],
+    "mode": "medium"
+  },
+  {
+    "id": "tc_015",
+    "query": "上周ModelX-Pro的急刹车次数和急加速次数",
+    "domain": "driving",
+    "expectedTable": "drive_event_summary",
+    "expectedSqlContains": ["event_type", "ModelX-Pro"],
+    "mode": "medium"
+  }
+]

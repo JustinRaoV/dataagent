@@ -1,0 +1,32 @@
+[
+  {
+    "id": "fs_001",
+    "prompt": "查询上周各城市车队的总行驶里程",
+    "sql": "SELECT v.city, SUM(d.total_mileage_km) AS total_km FROM driving.drive_daily_summary d JOIN common.vehicle_dim v ON d.vehicle_id = v.vehicle_id WHERE d.stat_date >= CURRENT_DATE - INTERVAL '7 days' AND d.stat_date < CURRENT_DATE GROUP BY v.city ORDER BY total_km DESC",
+    "note": "典型 聚合+时间过滤+维度 JOIN+分组排序 模式；注意走日汇总表而非秒级表"
+  },
+  {
+    "id": "fs_002",
+    "prompt": "上周各车型急刹车次数对比",
+    "sql": "SELECT v.model_name, COUNT(*) AS hard_brake_cnt FROM driving.drive_event_summary e JOIN common.vehicle_dim v ON e.vehicle_id = v.vehicle_id WHERE e.event_type = 'HARD_BRAKE' AND e.event_date >= CURRENT_DATE - INTERVAL '7 days' AND e.event_date < CURRENT_DATE GROUP BY v.model_name ORDER BY hard_brake_cnt DESC",
+    "note": "急刹车必须用 drive_event_summary，不要在秒级表卡阈值"
+  },
+  {
+    "id": "fs_003",
+    "prompt": "本周自动泊车成功率",
+    "sql": "SELECT COUNT(*) FILTER (WHERE result = 'SUCCESS' AND NOT had_takeover) AS success_cnt, COUNT(*) AS total_cnt, ROUND(COUNT(*) FILTER (WHERE result = 'SUCCESS' AND NOT had_takeover) * 100.0 / NULLIF(COUNT(*), 0), 2) AS success_rate FROM parking.parking_session_summary WHERE session_date >= CURRENT_DATE - INTERVAL '7 days' AND session_date < CURRENT_DATE AND trigger_source = 'USER'",
+    "note": "泊车成功率分母只算 USER 触发，分子要求 SUCCESS 且无接管"
+  },
+  {
+    "id": "fs_004",
+    "prompt": "各类障碍物上周漏报率",
+    "sql": "SELECT obstacle_type, SUM(false_negative_count) AS total_fn, SUM(total_detections) AS total_det, ROUND(SUM(false_negative_count) * 100.0 / NULLIF(SUM(total_detections), 0), 2) AS fn_rate FROM obstacle.obstacle_event_agg WHERE stat_date >= CURRENT_DATE - INTERVAL '7 days' AND stat_date < CURRENT_DATE GROUP BY obstacle_type ORDER BY fn_rate DESC",
+    "note": "漏报率 = 漏报次数/总检测次数"
+  },
+  {
+    "id": "fs_005",
+    "prompt": "按版本对比上周急刹车和急加速事件数量",
+    "sql": "SELECT version, event_type, COUNT(*) AS cnt FROM driving.drive_event_summary WHERE event_date >= CURRENT_DATE - INTERVAL '7 days' AND event_date < CURRENT_DATE AND event_type IN ('HARD_BRAKE', 'HARD_ACCEL') GROUP BY version, event_type ORDER BY version, cnt DESC",
+    "note": "多事件类型对比模式"
+  }
+]
