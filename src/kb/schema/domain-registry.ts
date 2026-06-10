@@ -106,3 +106,7 @@ export function getDomainDescription(domain: string): string {
 export function getAllDomains(): string[] {
   return DOMAIN_ROUTING_TABLE.map((r) => r.domain);
 }
+
+export const DOMAIN_KEYWORDS = new Set(
+  DOMAIN_ROUTING_TABLE.flatMap((r) => r.keywords.map((k) => k.toLowerCase())),
+);

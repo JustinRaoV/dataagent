@@ -151,6 +151,27 @@ export function getSessionCount() {
   return store.getSessionCount();
 }
 
+export function getLastSuccessQuery(sessionId: string): { query: string; sql: string } | null {
+  const history = store.getHistory(sessionId, 1);
+  if (history.length === 0 || !history[0].sql) return null;
+  return { query: history[0].query, sql: history[0].sql };
+}
+
+function simpleOverlap(a: string, b: string): number {
+  const setA = new Set(a.toLowerCase().split(/\s+/));
+  const setB = new Set(b.toLowerCase().split(/\s+/));
+  let overlap = 0;
+  for (const w of setA) if (setB.has(w)) overlap++;
+  const union = new Set([...setA, ...setB]).size;
+  return union === 0 ? 0 : overlap / union;
+}
+
+export function isSimilarToLastQuery(sessionId: string, query: string, threshold = 0.7): boolean {
+  const last = getLastSuccessQuery(sessionId);
+  if (!last) return false;
+  return simpleOverlap(query, last.query) >= threshold;
+}
+
 // Legacy exports (no-ops now — cleanup is handled internally by InMemorySessionStore)
 export function startSessionCleanup(): void {}
 export function stopSessionCleanup(): void {}

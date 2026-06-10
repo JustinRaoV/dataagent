@@ -6,7 +6,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { config } from '../config.js';
 import { executeQuery } from '../serving/graph.js';
-import { addRound, getCachedResult, setCachedResult } from '../memory/session.js';
+import { addRound, getCachedResult, setCachedResult, isSimilarToLastQuery } from '../memory/session.js';
 import { addEntryWithEmbedding, isDuplicate, isDuplicateSemantic, getAllEntries, saveExperience } from '../kb/experience/store.js';
 import { runEvaluation } from '../background/tasks/evaluation.js';
 import { getTaskStatus } from '../background/scheduler.js';
@@ -58,6 +58,9 @@ function recordQueryResult(
 
   if (result.sql && result.result && !result.error) {
     addRound(sessionId ?? 'anonymous', query, result.analysis, result.sql);
+
+    // Skip experience storage if similar to last query in session (merge)
+    if (sessionId && isSimilarToLastQuery(sessionId, query)) return;
 
     const entry: import('../types/kb.js').ExperienceEntry = {
       id: `exp_${Date.now()}`, query, sql: result.sql,
@@ -159,6 +162,7 @@ export async function buildServer() {
       { method: 'POST', path: '/eval/ab', description: 'Run A/B evaluation comparing two configs', body: '{ configA: string, configB: string }' },
       { method: 'GET', path: '/eval/quality', description: 'Get latest LLM-as-Judge quality report' },
       { method: 'GET', path: '/kb/stats', description: 'Knowledge base statistics' },
+      { method: 'POST', path: '/feedback', description: 'Submit thumbs up/down feedback for a query result', body: '{ query: string, sql: string, helpful: boolean }' },
       { method: 'POST', path: '/kb/experience', description: 'Manually add experience entry', body: '{ query: string, sql: string, verified?: boolean }' },
       { method: 'GET', path: '/query-log', description: 'Recent query log', query: '?n=50' },
       { method: 'GET', path: '/stats/daily', description: 'Daily query statistics (total, success rate, by mode, by domain)' },
@@ -182,6 +186,21 @@ export async function buildServer() {
         reply.type('text/html').send(html);
       } catch {
         reply.code(404).send('UI not found');
+      }
+    }
+  });
+
+  app.get('/dashboard', async (_request, reply) => {
+    const htmlDir = join(dirname(fileURLToPath(import.meta.url)), 'public');
+    try {
+      const html = await readFile(join(htmlDir, 'dashboard.html'), 'utf-8');
+      reply.type('text/html').send(html);
+    } catch {
+      try {
+        const html = await readFile(join(process.cwd(), 'src', 'api', 'public', 'dashboard.html'), 'utf-8');
+        reply.type('text/html').send(html);
+      } catch {
+        reply.code(404).send('Dashboard not found');
       }
     }
   });
@@ -361,6 +380,31 @@ export async function buildServer() {
       },
       backgroundTasks: getTaskStatus(),
     };
+  });
+
+  app.post('/feedback', async (request, reply) => {
+    const body = request.body as { query?: string; sql?: string; helpful?: boolean };
+    if (!body?.query || body.helpful === undefined) {
+      return reply.code(400).send({ error: 'Missing query or helpful field' });
+    }
+
+    const entries = getAllEntries();
+    const match = entries.find((e) => e.query === body.query || e.sql === body.sql);
+
+    if (!match) {
+      return { status: 'no_match', message: 'No matching experience entry found' };
+    }
+
+    const { updateEntry } = await import('../kb/experience/store.js');
+    if (body.helpful) {
+      updateEntry(match.id, { verified: true, consecutiveFailures: 0 });
+    } else {
+      const failures = (match.consecutiveFailures ?? 0) + 1;
+      updateEntry(match.id, { consecutiveFailures: failures, verified: failures < 3 ? match.verified : false });
+    }
+
+    await saveExperience();
+    return { status: 'recorded', entryId: match.id, helpful: body.helpful };
   });
 
   app.post('/kb/graph/build', async () => {

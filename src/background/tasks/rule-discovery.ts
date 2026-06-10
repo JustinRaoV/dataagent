@@ -82,13 +82,18 @@ export async function runRuleDiscovery(): Promise<MetricCandidate[]> {
 
   candidates.sort((a, b) => b.frequency - a.frequency);
 
+  // Cross-check against domain routing keywords
+  const { DOMAIN_KEYWORDS } = await import('../../kb/schema/domain-registry.js');
+  const routingKeywords = new Set(DOMAIN_KEYWORDS);
+  const uncoveredTerms = candidates.filter((c) => !routingKeywords.has(c.term.toLowerCase()));
+
   if (candidates.length > 0) {
     await writeFile(
       'data/rule_discovery_candidates.json',
-      JSON.stringify(candidates, null, 2),
+      JSON.stringify({ candidates, uncoveredRoutingTerms: uncoveredTerms.map((c) => c.term) }, null, 2),
       'utf-8',
     );
-    log.info('Found potential new metrics', { count: candidates.length });
+    log.info('Found potential new metrics', { count: candidates.length, uncoveredRouting: uncoveredTerms.length });
   }
 
   return candidates;

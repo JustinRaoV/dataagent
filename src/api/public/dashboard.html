@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Agent — Dashboard</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#09090b;--surface:#111114;--surface2:#18181b;--border:#27272a;--text:#fafafa;--text2:#a1a1aa;--text3:#71717a;--accent:#6366f1;--green:#22c55e;--yellow:#eab308;--red:#ef4444;--blue:#3b82f6;--font:'Segoe UI',-apple-system,sans-serif;--mono:'SF Mono',Consolas,monospace;--radius:10px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);padding:24px;line-height:1.6}
+h1{font-size:22px;font-weight:700;margin-bottom:24px;letter-spacing:-0.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:12px}
+.big-number{font-size:36px;font-weight:700;letter-spacing:-1px}
+.big-number.green{color:var(--green)}
+.big-number.yellow{color:var(--yellow)}
+.big-number.red{color:var(--red)}
+.sub-text{font-size:13px;color:var(--text2);margin-top:4px}
+.bar-chart{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.bar-row{display:flex;align-items:center;gap:8px;font-size:13px}
+.bar-label{width:100px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;height:20px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .5s ease}
+.bar-val{width:50px;font-size:12px;color:var(--text3);font-family:var(--mono)}
+.badge-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sbadge{font-size:12px;padding:4px 10px;border-radius:16px;background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.timeline{display:flex;align-items:flex-end;gap:2px;height:60px;margin-top:8px}
+.tbar{flex:1;background:var(--accent);border-radius:2px 2px 0 0;min-width:4px;transition:height .4s ease}
+table.stats{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.stats th{text-align:left;padding:6px 8px;color:var(--text3);border-bottom:1px solid var(--border);font-weight:500}
+table.stats td{padding:6px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px}
+.loading{color:var(--text3);text-align:center;padding:40px}
+a.back{color:var(--accent);text-decoration:none;font-size:13px;display:inline-block;margin-bottom:16px}
+a.back:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<a class="back" href="/">&larr; Back to Query</a>
+<h1>Data Agent Dashboard</h1>
+<div id="root"><div class="loading">Loading...</div></div>
+
+<script>
+const API = location.origin;
+
+async function load() {
+  const [statsRes, evalRes, kbRes, qualityRes] = await Promise.all([
+    fetch(API+'/stats/daily').then(r=>r.json()).catch(()=>null),
+    fetch(API+'/eval/results').then(r=>r.json()).catch(()=>null),
+    fetch(API+'/kb/stats').then(r=>r.json()).catch(()=>null),
+    fetch(API+'/eval/quality').then(r=>r.json()).catch(()=>null),
+  ]);
+
+  const root = document.getElementById('root');
+  let html = '';
+
+  // Top metrics
+  html += '<div class="grid">';
+
+  if (statsRes && !statsRes.error) {
+    const sr = (statsRes.successRate*100).toFixed(1);
+    const srClass = statsRes.successRate >= 0.9 ? 'green' : statsRes.successRate >= 0.7 ? 'yellow' : 'red';
+    html += '<div class="card"><h2>Today\'s Queries</h2><div class="big-number">'+statsRes.totalQueries+'</div><div class="sub-text">Success rate: <span class="big-number '+srClass+'" style="font-size:18px">'+sr+'%</span></div>';
+    if (statsRes.avgLatencyMs) html += '<div class="sub-text">Avg latency: '+(statsRes.avgLatencyMs/1000).toFixed(1)+'s</div>';
+    html += '</div>';
+  }
+
+  if (evalRes && !evalRes.error) {
+    const acc = (evalRes.accuracy*100).toFixed(1);
+    const accClass = evalRes.accuracy >= 0.95 ? 'green' : evalRes.accuracy >= 0.85 ? 'yellow' : 'red';
+    html += '<div class="card"><h2>Eval Accuracy</h2><div class="big-number '+accClass+'">'+acc+'%</div><div class="sub-text">'+evalRes.passed+'/'+evalRes.total+' passed</div></div>';
+  }
+
+  if (kbRes) {
+    html += '<div class="card"><h2>Knowledge Base</h2><div class="big-number">'+kbRes.experience.total+'</div><div class="sub-text">Experience entries ('+kbRes.experience.verified+' verified)</div></div>';
+  }
+
+  if (qualityRes && !qualityRes.error && qualityRes.sampleSize > 0) {
+    html += '<div class="card"><h2>LLM Quality Score</h2><div class="big-number green">'+qualityRes.avgAccuracy.toFixed(1)+'/5</div><div class="sub-text">Accuracy: '+qualityRes.avgAccuracy.toFixed(1)+' | Faithfulness: '+qualityRes.avgFaithfulness.toFixed(1)+' | Conciseness: '+qualityRes.avgConciseness.toFixed(1)+'</div></div>';
+  }
+  html += '</div>';
+
+  // Domain breakdown
+  if (evalRes && !evalRes.error && evalRes.byDomain) {
+    html += '<div class="card"><h2>Accuracy by Domain</h2><div class="bar-chart">';
+    for (const [domain, data] of Object.entries(evalRes.byDomain)) {
+      const d = data;
+      const pct = (d.accuracy*100).toFixed(0);
+      const color = d.accuracy >= 0.95 ? 'var(--green)' : d.accuracy >= 0.8 ? 'var(--yellow)' : 'var(--red)';
+      html += '<div class="bar-row"><div class="bar-label">'+domain+'</div><div class="bar-track"><div class="bar-fill" style="width:'+pct+'%;background:'+color+'"></div></div><div class="bar-val">'+pct+'% ('+d.passed+'/'+d.total+')</div></div>';
+    }
+    html += '</div></div>';
+  }
+
+  // Error distribution
+  if (evalRes && !evalRes.error && evalRes.byErrorType) {
+    const errors = Object.entries(evalRes.byErrorType).sort((a,b) => b[1]-a[1]);
+    if (errors.length > 0) {
+      html += '<div class="card"><h2>Error Distribution</h2><div class="bar-chart">';
+      const maxErr = Math.max(...errors.map(e=>e[1]));
+      for (const [type, count] of errors) {
+        html += '<div class="bar-row"><div class="bar-label">'+type+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(count/maxErr*100)+'%;background:var(--red)"></div></div><div class="bar-val">'+count+'</div></div>';
+      }
+      html += '</div></div>';
+    }
+  }
+
+  // Daily stats details
+  if (statsRes && !statsRes.error) {
+    html += '<div class="grid">';
+
+    // Confidence distribution
+    if (statsRes.byConfidence) {
+      html += '<div class="card"><h2>Confidence Distribution</h2><div class="badge-row">';
+      for (const [conf, count] of Object.entries(statsRes.byConfidence)) {
+        html += '<span class="sbadge">'+conf+': '+count+'</span>';
+      }
+      html += '</div></div>';
+    }
+
+    // Top tables
+    if (statsRes.topTables?.length > 0) {
+      html += '<div class="card"><h2>Most Used Tables</h2><table class="stats"><thead><tr><th>Table</th><th>Count</th></tr></thead><tbody>';
+      for (const t of statsRes.topTables) {
+        html += '<tr><td>'+t.table+'</td><td>'+t.count+'</td></tr>';
+      }
+      html += '</tbody></table></div>';
+    }
+
+    // Query timeline
+    if (statsRes.queryTimeline?.length > 0) {
+      const maxH = Math.max(...statsRes.queryTimeline.map(h=>h.count));
+      html += '<div class="card"><h2>Query Timeline (by hour)</h2><div class="timeline">';
+      for (let h = 0; h < 24; h++) {
+        const entry = statsRes.queryTimeline.find(e=>e.hour===h);
+        const count = entry?.count || 0;
+        const height = maxH > 0 ? (count/maxH*100) : 0;
+        html += '<div class="tbar" style="height:'+Math.max(height,2)+'%" title="'+h+':00 — '+count+' queries"></div>';
+      }
+      html += '</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>';
+    }
+
+    html += '</div>';
+  }
+
+  // Background tasks
+  if (kbRes?.backgroundTasks) {
+    html += '<div class="card"><h2>Background Tasks</h2><table class="stats"><thead><tr><th>Task</th><th>Schedule</th><th>Status</th></tr></thead><tbody>';
+    for (const t of kbRes.backgroundTasks) {
+      html += '<tr><td>'+t.name+'</td><td>'+t.schedule+'</td><td>'+(t.running?'<span style="color:var(--yellow)">Running</span>':'Idle')+'</td></tr>';
+    }
+    html += '</tbody></table></div>';
+  }
+
+  root.innerHTML = html;
+}
+
+load().catch(err => {
+  document.getElementById('root').innerHTML = '<div class="loading" style="color:var(--red)">Failed to load: '+err.message+'</div>';
+});
+</script>
+</body>
+</html>

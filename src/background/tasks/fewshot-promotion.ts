@@ -1,5 +1,5 @@
 import { getAllEntries } from '../../kb/experience/store.js';
-import { getAllFewShot } from '../../kb/fewshot/store.js';
+import { getAllFewShot, addFewShot, removeFewShot, saveFewShot } from '../../kb/fewshot/store.js';
 import { validateSql } from '../../sql/validator.js';
 import { explainSql } from '../../sql/executor.js';
 import { writeFile } from 'fs/promises';
@@ -8,6 +8,7 @@ import { createLogger } from '../../logger.js';
 const log = createLogger('fewshot-promotion');
 
 const PROMOTION_HIT_THRESHOLD = 5;
+const AUTO_PROMOTE_HIT_THRESHOLD = 10;
 
 export interface PromotionCandidate {
   experienceId: string;
@@ -63,6 +64,25 @@ export async function runFewShotPromotion(): Promise<PromotionCandidate[]> {
     return b.hitCount - a.hitCount;
   });
 
+  // Auto-promote entries that meet strict quality criteria
+  const autoPromoted: string[] = [];
+  for (const c of candidates) {
+    if (c.hitCount >= AUTO_PROMOTE_HIT_THRESHOLD && c.verified && c.explainValid && c.sqlValid) {
+      addFewShot({
+        id: `fs_auto_${Date.now()}_${autoPromoted.length}`,
+        prompt: c.query,
+        sql: c.sql,
+        note: `[auto-promoted] hitCount=${c.hitCount}`,
+      });
+      autoPromoted.push(c.experienceId);
+    }
+  }
+
+  if (autoPromoted.length > 0) {
+    await saveFewShot();
+    log.info('Auto-promoted to FewShot KB', { count: autoPromoted.length });
+  }
+
   if (candidates.length > 0) {
     await writeFile(
       'data/fewshot_promotion_candidates.json',
@@ -70,7 +90,7 @@ export async function runFewShotPromotion(): Promise<PromotionCandidate[]> {
       'utf-8',
     );
     const validCount = candidates.filter((c) => c.explainValid).length;
-    log.info('Candidates ready for review', { total: candidates.length, explainValid: validCount });
+    log.info('Candidates ready for review', { total: candidates.length, explainValid: validCount, autoPromoted: autoPromoted.length });
   }
 
   return candidates;
